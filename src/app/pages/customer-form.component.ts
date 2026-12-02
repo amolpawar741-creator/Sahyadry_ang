@@ -4,11 +4,36 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Api } from '../core/api.service';
 import { Agent } from '../core/models';
 
-interface Field { k: string; l: string; t?: string; req?: boolean; select?: boolean; span?: number; }
-interface Section { title: string; fields: Field[]; }
+export interface District {
+  id: number;
+  name: string;
+  stateName: string;
+}
+
+export interface IndustryArea {
+  id: number;
+  name: string;
+  districtId: number;
+}
+
+interface Field {
+  k: string;
+  l: string;
+  t?: string;
+  req?: boolean;
+  select?: 'agent' | 'district' | 'industryArea';
+  span?: number;
+}
+
+interface Section {
+  title: string;
+  fields: Field[];
+}
 
 @Component({
-  selector: 'app-customer-form', standalone: true, imports: [ReactiveFormsModule, RouterLink],
+  selector: 'app-customer-form',
+  standalone: true,
+  imports: [ReactiveFormsModule, RouterLink],
   template: `
   <div class="page">
     <h1>{{ id ? 'Edit customer' : 'Applicant/Company Profile' }}</h1>
@@ -21,15 +46,50 @@ interface Section { title: string; fields: Field[]; }
             @for (c of s.fields; track c.k) {
               <div class="f" [style.--span]="c.span ?? 1">
                 <label [for]="c.k">{{ c.l }}@if (c.req) {<span class="req"> *</span>}</label>
-                @if (c.select) {
+
+                @if (c.select === 'agent') {
                   <select [id]="c.k" [formControlName]="c.k">
                     <option [ngValue]="null">Unassigned</option>
-                    @for (a of agents(); track a.id) { <option [ngValue]="a.id">{{ a.name }} ({{ a.agentCode }})</option> }
+                    @for (a of agents(); track a.id) {
+                      <option [ngValue]="a.id">{{ a.name }} ({{ a.agentCode }})</option>
+                    }
                   </select>
+                } @else if (c.select === 'district') {
+                  <select [id]="c.k" [formControlName]="c.k"
+                          [class.invalid]="f.get(c.k)?.touched && f.get(c.k)?.invalid">
+                    <option value="">Select District</option>
+                    @for (d of districts(); track d.id) {
+                      <option [value]="d.name">{{ d.name }}</option>
+                    }
+                  </select>
+                  @if (f.get(c.k)?.touched && f.get(c.k)?.invalid) {
+                    <small class="err">Check this field</small>
+                  }
+                } @else if (c.select === 'industryArea') {
+                  <select [id]="c.k" [formControlName]="c.k"
+                          [class.invalid]="f.get(c.k)?.touched && f.get(c.k)?.invalid">
+                    <option value="">
+                      {{ f.get('district')?.value ? 'Select Industry / MIDC Area' : 'Select District First' }}
+                    </option>
+                    @for (area of industryAreas(); track area.id) {
+                      <option [value]="area.name">{{ area.name }}</option>
+                    }
+                  </select>
+                  @if (f.get(c.k)?.touched && f.get(c.k)?.invalid) {
+                    <small class="err">Check this field</small>
+                  }
+                } @else if (c.t === 'textarea') {
+                  <textarea [id]="c.k" [formControlName]="c.k" rows="2"
+                            [class.invalid]="f.get(c.k)?.touched && f.get(c.k)?.invalid"></textarea>
+                  @if (f.get(c.k)?.touched && f.get(c.k)?.invalid) {
+                    <small class="err">Check this field</small>
+                  }
                 } @else {
                   <input [id]="c.k" [formControlName]="c.k" [type]="c.t ?? 'text'"
                          [class.invalid]="f.get(c.k)?.touched && f.get(c.k)?.invalid">
-                  @if (f.get(c.k)?.touched && f.get(c.k)?.invalid) { <small class="err">Check this field</small> }
+                  @if (f.get(c.k)?.touched && f.get(c.k)?.invalid) {
+                    <small class="err">Check this field</small>
+                  }
                 }
               </div>
             }
@@ -63,12 +123,14 @@ interface Section { title: string; fields: Field[]; }
     label { display: block; margin-bottom: 4px; font-size: 11.5px; color: #6b7a93; }
     .req { color: #d64545; }
 
-    input, select { width: 100%; height: 35px; padding: 0 10px; box-sizing: border-box;
+    input, select, textarea { width: 100%; padding: 0 10px; box-sizing: border-box;
       border: 1px solid #d5dce9; border-radius: 4px; background-color: #fff;
       font: inherit; font-size: 13px; color: #111827; }
-    input:hover, select:hover { border-color: #aebbd6; }
-    input:focus, select:focus { outline: none; border-color: #2f5fd0; box-shadow: 0 0 0 3px #e8eefc; }
-    input.invalid { border-color: #d64545; }
+    input, select { height: 35px; }
+    textarea { padding: 8px 10px; resize: vertical; min-height: 60px; }
+    input:hover, select:hover, textarea:hover { border-color: #aebbd6; }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: #2f5fd0; box-shadow: 0 0 0 3px #e8eefc; }
+    input.invalid, select.invalid, textarea.invalid { border-color: #d64545; }
     select { appearance: auto; }
     small.err { display: block; margin-top: 3px; font-size: 11.5px; }
     .alert { margin-bottom: 14px; }
@@ -82,10 +144,17 @@ interface Section { title: string; fields: Field[]; }
   `]
 })
 export class CustomerFormComponent implements OnInit {
-  private fb = inject(FormBuilder); private api = inject(Api); private router = inject(Router);
+  private fb = inject(FormBuilder);
+  private api = inject(Api);
+  private router = inject(Router);
   private route = inject(ActivatedRoute);
+
   id = 0;
-  agents = signal<Agent[]>([]); error = signal(''); saving = signal(false);
+  agents = signal<Agent[]>([]);
+  districts = signal<District[]>([]);
+  industryAreas = signal<IndustryArea[]>([]);
+  error = signal('');
+  saving = signal(false);
 
   sections: Section[] = [
     { title: 'Applicant Basic Details', fields: [
@@ -96,7 +165,7 @@ export class CustomerFormComponent implements OnInit {
       { k: 'altMobile', l: 'Alternate mobile' },
       { k: 'email', l: 'Primary contact email ID', t: 'email' } ] },
     { title: 'Agent Details', fields: [
-      { k: 'agentId', l: 'Assigned agent', select: true },
+      { k: 'agentId', l: 'Assigned agent', select: 'agent' },
       { k: 'leadSource', l: 'Lead source' },
       { k: 'enquiryDate', l: 'Date of enquiry', t: 'date' } ] },
     { title: 'Company Details', fields: [
@@ -104,26 +173,66 @@ export class CustomerFormComponent implements OnInit {
       { k: 'industryType', l: 'Industry type' },
       // { k: 'gstNumber', l: 'GST number' },
       { k: 'website', l: 'Website' },
+      { k: 'district', l: 'District', select: 'district' },
+      { k: 'industryArea', l: 'Industry / MIDC Area', select: 'industryArea' },
       { k: 'city', l: 'City' },
-      { k: 'district', l: 'District' },
       { k: 'state', l: 'State' },
-      { k: 'address', l: 'Company address', t: 'textarea'}, ] }
+      { k: 'address', l: 'Company address', t: 'textarea', span: 2 } ] }
   ];
 
- f = this.fb.group({
-    applicantName: ['', Validators.required], contactPerson: ['', Validators.required],
-    designation: [''], mobile: ['', [Validators.required, Validators.pattern(/^[6-9]\d{9}$/)]], altMobile: [''],
-    email: ['', Validators.email], address: [''], city: [''], district: [''], state: ['Maharashtra'], industryType: [''],
+  f = this.fb.group({
+    applicantName: ['', Validators.required],
+    contactPerson: ['', Validators.required],
+    designation: [''],
+    mobile: ['', [Validators.required, Validators.pattern(/^[6-9]\d{9}$/)]],
+    altMobile: [''],
+    email: ['', Validators.email],
+    address: [''],
+    city: [''],
+    district: [''],
+    industryArea: [''],
+    state: ['Maharashtra'],
+    industryType: [''],
     // gstNumber: ['', Validators.pattern(/^$|^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z\d]Z[A-Z\d]$/)],
-    companyName: [''], website: [''], leadSource: [''],
-    enquiryDate: [new Date().toISOString().slice(0, 10)], agentId: [null as number | null]
+    companyName: [''],
+    website: [''],
+    leadSource: [''],
+    enquiryDate: [new Date().toISOString().slice(0, 10)],
+    agentId: [null as number | null]
   });
-
 
   ngOnInit() {
     this.api.get<Agent[]>('agents', { activeOnly: true }).subscribe(a => this.agents.set(a));
+    this.api.get<District[]>('districts').subscribe(d => this.districts.set(d));
+
+    // Reload Industry / MIDC Areas whenever District changes
+    this.f.get('district')?.valueChanges.subscribe(districtName => {
+      this.f.patchValue({ industryArea: '' }, { emitEvent: false });
+      this.loadIndustryAreas(districtName);
+    });
+
     this.id = +(this.route.snapshot.paramMap.get('id') ?? 0);
-    if (this.id) this.api.get<any>(`customers/${this.id}`).subscribe(c => this.f.patchValue({ ...c, enquiryDate: c.enquiryDate?.slice(0, 10) }));
+    if (this.id) {
+      this.api.get<any>(`customers/${this.id}`).subscribe(c => {
+        if (c.district) {
+          this.loadIndustryAreas(c.district);
+        }
+        this.f.patchValue(
+          { ...c, enquiryDate: c.enquiryDate?.slice(0, 10) },
+          { emitEvent: false }
+        );
+      });
+    }
+  }
+
+  private loadIndustryAreas(districtName: string | null | undefined) {
+    if (!districtName) {
+      this.industryAreas.set([]);
+      return;
+    }
+    this.api
+      .get<IndustryArea[]>('industryareas', { districtName })
+      .subscribe(areas => this.industryAreas.set(areas));
   }
 
   save() {
@@ -138,12 +247,10 @@ export class CustomerFormComponent implements OnInit {
       next: (r: any) => {
         const cid = this.id || r.id;
 
-        // Send PDF on WhatsApp only for NEW customers.
-        // To send on edit also, remove the `if (isNew)` condition.
         if (isNew) {
-          this.api.post(`whatsapp/customer/${cid}`, {}).subscribe({
-            error: e => console.error('WhatsApp send failed', e)
-          });
+          const name = (body.companyName || body.applicantName || 'Customer')
+            .replace(/[^\w\- ]/g, '').trim().replace(/\s+/g, '_');
+          this.api.download(`whatsapp/download-customer-mou/${cid}`, `MOU_${name}.pdf`);
         }
 
         this.saving.set(false);
