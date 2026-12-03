@@ -112,14 +112,12 @@ interface Section {
     .page { width: 100%; }
     h1 { margin: 0 0 18px; font-size: 22px; font-weight: 700; color: #111827; }
 
-    /* white rounded card per section, like the Agents page */
     .card { background: #fff; border: 1px solid #e3e8f1; border-radius: 10px; padding: 16px 14px 18px; margin-bottom: 16px; }
     h2 { margin: 0 0 12px; font-size: 14px; font-weight: 700; color: #111827; }
 
     .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 11px; }
     .f { grid-column: span var(--span, 1); min-width: 0; }
 
-    /* small muted label above the input */
     label { display: block; margin-bottom: 4px; font-size: 11.5px; color: #6b7a93; }
     .req { color: #d64545; }
 
@@ -205,7 +203,7 @@ export class CustomerFormComponent implements OnInit {
     this.api.get<Agent[]>('agents', { activeOnly: true }).subscribe(a => this.agents.set(a));
     this.api.get<District[]>('districts').subscribe(d => this.districts.set(d));
 
-    // Reload Industry / MIDC Areas whenever District changes
+    // When the user changes District, clear the area and reload the list
     this.f.get('district')?.valueChanges.subscribe(districtName => {
       this.f.patchValue({ industryArea: '' }, { emitEvent: false });
       this.loadIndustryAreas(districtName);
@@ -214,13 +212,19 @@ export class CustomerFormComponent implements OnInit {
     this.id = +(this.route.snapshot.paramMap.get('id') ?? 0);
     if (this.id) {
       this.api.get<any>(`customers/${this.id}`).subscribe(c => {
+        const patch = { ...c, enquiryDate: c.enquiryDate?.slice(0, 10) };
+
         if (c.district) {
-          this.loadIndustryAreas(c.district);
+          // Load the areas first, THEN patch, so the saved area is selected in the dropdown
+          this.api
+            .get<IndustryArea[]>('industryareas', { districtName: c.district })
+            .subscribe(areas => {
+              this.industryAreas.set(areas);
+              this.f.patchValue(patch, { emitEvent: false });
+            });
+        } else {
+          this.f.patchValue(patch, { emitEvent: false });
         }
-        this.f.patchValue(
-          { ...c, enquiryDate: c.enquiryDate?.slice(0, 10) },
-          { emitEvent: false }
-        );
       });
     }
   }
@@ -236,30 +240,33 @@ export class CustomerFormComponent implements OnInit {
   }
 
   save() {
-    this.saving.set(true);
-    this.error.set('');
+  this.saving.set(true);
+  this.error.set('');
 
-    const isNew = !this.id;
-    const body = this.f.getRawValue();
-    const req = this.id ? this.api.put(`customers/${this.id}`, body) : this.api.post<any>('customers', body);
+  const isNew = !this.id;
+  const body = this.f.getRawValue();
+  const req = this.id
+    ? this.api.put(`customers/${this.id}`, body)
+    : this.api.post<any>('customers', body);
 
-    req.subscribe({
-      next: (r: any) => {
-        const cid = this.id || r.id;
+  req.subscribe({
+    next: (r: any) => {
+      const cid = this.id || r.id;
 
-        if (isNew) {
-          const name = (body.companyName || body.applicantName || 'Customer')
-            .replace(/[^\w\- ]/g, '').trim().replace(/\s+/g, '_');
-          this.api.download(`whatsapp/download-customer-mou/${cid}`, `MOU_${name}.pdf`);
-        }
+      //if (isNew) {
+        const name = (body.companyName || body.applicantName || 'Customer')
+          .replace(/[^\w\- ]/g, '').trim().replace(/\s+/g, '_');
+        //this.api.download(`whatsapp/send-customer-mou/${cid}`, `MOU_${name}.pdf`);
+        this.api.download(`whatsapp/download-customer-mou/${cid}`, `MOU_${name}.pdf`);
+      //}
 
-        this.saving.set(false);
-        this.router.navigate(['/customers', cid]);
-      },
-      error: e => {
-        this.saving.set(false);
-        this.error.set(e.error?.message ?? 'Could not save.');
-      }
-    });
-  }
+      this.saving.set(false);
+      this.router.navigate(['/customers', cid]);
+    },
+    error: e => {
+      this.saving.set(false);
+      this.error.set(e.error?.message ?? 'Could not save.');
+    }
+  });
+}
 }
