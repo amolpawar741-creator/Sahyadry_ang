@@ -51,12 +51,44 @@ export class QuotationsComponent implements OnInit {
     const fee = area * +(v.consultancyRate ?? 0), total = fee ;
     return { plot: area * +(v.midcRate ?? 0), fee, total, balance: total - +(v.advanceAmount ?? 0) };
   }
+  // create() {
+  //   const v = this.f.getRawValue();
+  //   this.api.post('quotations', { ...v, validUntil: v.validUntil || null }).subscribe({
+  //     next: () => { 
+  //       const cid = v.customerId;
+
+  //     //if (isNew) {
+  //       const name = (body.companyName || body.applicantName || 'Customer')
+  //         .replace(/[^\w\- ]/g, '').trim().replace(/\s+/g, '_');
+  //       //this.api.download(`whatsapp/send-customer-mou/${cid}`, `MOU_${name}.pdf`);
+  //       this.api.download(`whatsapp/download-customer-mou/${cid}`, `MOU_${name}.pdf`);
+  //       this.error.set(''); this.load(); 
+  //     }, 
+  //     error: e => this.error.set(e.error?.message ?? 'Could not create quotation.')
+  //   });
+  // }
   create() {
-    const v = this.f.getRawValue();
-    this.api.post('quotations', { ...v, validUntil: v.validUntil || null }).subscribe({
-      next: () => { this.error.set(''); this.load(); }, error: e => this.error.set(e.error?.message ?? 'Could not create quotation.')
-    });
-  }
+  const v = this.f.getRawValue();
+  this.api.post<any>('quotations', { ...v, validUntil: v.validUntil || null }).subscribe({
+    next: q => {
+      this.error.set('');
+      this.load();
+      this.downloadMou(v.customerId!, q.id);   // q.id = the quotation just created
+    },
+    error: e => this.error.set(e.error?.message ?? 'Could not create quotation.')
+  });
+}
+
+downloadMou(customerId: number, quotationId?: number) {
+  const cust = this.customers().find(c => c.id === customerId);
+  const name = (cust?.companyName || cust?.contactPerson || 'Customer')
+    .replace(/[^\w\- ]/g, '').trim().replace(/\s+/g, '_');
+
+  const url = `whatsapp/download-customer-mou/${customerId}` +
+              (quotationId ? `?quotationId=${quotationId}` : '');
+  this.api.download(url, `MOU_${name}.pdf`);
+}
+
   pdf(q: any) { this.api.download(`quotations/${q.id}/pdf`, `${q.quotationNo}.pdf`); }
   pay(q: any) {
     const amount = +(prompt(`Amount received (outstanding ₹${Math.round(q.outstanding)})`) ?? 0); if (!amount) return;

@@ -257,7 +257,7 @@ export class CustomerFormComponent implements OnInit {
         const name = (body.companyName || body.applicantName || 'Customer')
           .replace(/[^\w\- ]/g, '').trim().replace(/\s+/g, '_');
         //this.api.download(`whatsapp/send-customer-mou/${cid}`, `MOU_${name}.pdf`);
-        this.api.download(`whatsapp/download-customer-mou/${cid}`, `MOU_${name}.pdf`);
+        // this.api.download(`whatsapp/download-customer-mou/${cid}`, `MOU_${name}.pdf`);
       //}
 
       this.saving.set(false);
