@@ -1,7 +1,11 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
 import { DecimalPipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Api } from '../core/api.service';
+
+// Base URL of the API (same one your Api service uses)
+const API_BASE = 'http://sahyadriapi.runasp.net/api';
 
 @Component({
   selector: 'app-quotations', standalone: true, imports: [ReactiveFormsModule, DecimalPipe],
@@ -29,12 +33,13 @@ import { Api } from '../core/api.service';
         <td>₹{{ q.paid + q.advanceAmount | number:'1.0-0' }}</td><td>₹{{ q.outstanding | number:'1.0-0' }}</td>
         <td><span class="tag" [class.green]="q.paymentStatus==='Paid'" [class.amber]="q.paymentStatus==='Partial'" [class.red]="q.paymentStatus==='Unpaid'">{{ q.paymentStatus }}</span></td>
         <td><button class="btn ghost" style="padding:2px 8px" (click)="pdf(q)">PDF</button>
-          <button class="btn ghost" style="padding:2px 8px" (click)="downloadMou(q.customerId, q.id)">MOU</button>
+          <button class="btn ghost" style="padding:2px 8px" (click)="downloadMou(q.customerId, q.id, true)">MOU</button>
           @if (q.outstanding > 0) { <button class="btn ghost" style="padding:2px 8px" (click)="pay(q)">Add payment</button> }</td></tr>
     } @empty { <tr><td colspan="8" class="muted">No quotations yet.</td></tr> }</tbody></table></div>`
 })
 export class QuotationsComponent implements OnInit {
   private api = inject(Api);
+  private http = inject(HttpClient);
   private fb = inject(FormBuilder);
 
   customers = signal<any[]>([]);
@@ -100,18 +105,55 @@ export class QuotationsComponent implements OnInit {
     });
   }
 
-  downloadMou(customerId: number, quotationId?: number) {
+  downloadMou(customerId: number, quotationId?: number, fromClick = false) {
     if (!customerId) return;
     const cust = this.customers().find(c => c.id === customerId);
     const name = (cust?.companyName || cust?.contactPerson || 'Customer')
       .replace(/[^\w\- ]/g, '').trim().replace(/\s+/g, '_');
 
-    const url = `whatsapp/download-customer-mou/${customerId}` +
-                (quotationId ? `?quotationId=${quotationId}` : '');
-    this.api.download(url, `MOU_${name}.pdf`);
+    const path = `whatsapp/download-customer-mou/${customerId}` +
+                 (quotationId ? `?quotationId=${quotationId}` : '');
+    this.openPdf(path, `MOU_${name}.pdf`, fromClick);
   }
 
-  pdf(q: any) { this.api.download(`quotations/${q.id}/pdf`, `${q.quotationNo}.pdf`); }
+  pdf(q: any) { this.openPdf(`quotations/${q.id}/pdf`, `${q.quotationNo}.pdf`, true); }
+
+  /**
+   * Works on plain HTTP: opens the PDF in a new tab (Chrome's viewer) instead of
+   * a blocked .crdownload. If the popup is blocked, falls back to a download link.
+   * fromClick = true opens the tab immediately inside the click so it isn't blocked.
+   */
+  private openPdf(path: string, filename: string, fromClick = false) {
+    const tab = fromClick ? window.open('', '_blank') : null;
+    if (tab) tab.document.write('<p style="font-family:sans-serif">Preparing PDF…</p>');
+
+    this.http.get(`${API_BASE}/${path}`, { responseType: 'blob' }).subscribe({
+      next: blob => {
+        if (blob.type && !blob.type.includes('pdf')) {          // server sent an error, not a PDF
+          tab?.close();
+          blob.text().then(t => alert('Server did not return a PDF:\n' + t.slice(0, 300)));
+          return;
+        }
+        const url = URL.createObjectURL(new Blob([blob], { type: 'application/pdf' }));
+        if (tab) {
+          tab.location.href = url;
+        } else {
+          const w = window.open(url, '_blank');
+          if (!w) {                                              // popup blocked -> download link
+            const a = document.createElement('a');
+            a.href = url; a.download = filename;
+            document.body.appendChild(a); a.click(); a.remove();
+          }
+        }
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+      },
+      error: async e => {
+        tab?.close();
+        const msg = e.error instanceof Blob ? await e.error.text() : (e.message ?? 'Unknown error');
+        alert('Could not get the PDF: ' + msg.slice(0, 300));
+      }
+    });
+  }
 
   pay(q: any) {
     const amount = +(prompt(`Amount received (outstanding ₹${Math.round(q.outstanding)})`) ?? 0);
