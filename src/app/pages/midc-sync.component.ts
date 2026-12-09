@@ -28,11 +28,14 @@ interface Summary { total: number; withGis: number; lastSyncedAt?: string | null
                 <div class="stat-small">{{ summary()?.lastSyncedAt ? (utc(summary()!.lastSyncedAt!) | date:'dd MMM y, h:mm a') : 'Never' }}</div></div></div>
             </div>
           </div>
-          <div class="col-12 col-lg-4 text-lg-end">
-            <button class="btn btn-primary px-4" (click)="start()" [disabled]="status()?.running || starting()">
+          <div class="col-12 col-lg-4 text-lg-end d-grid gap-2">
+            <button class="btn btn-primary px-4" (click)="start('midc/sync')" [disabled]="status()?.running || starting()">
               @if (status()?.running || starting()) {
                 <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Syncing…
-              } @else { Sync from MIDC }
+              } @else { Sync from Land Bank }
+            </button>
+            <button class="btn btn-outline-primary px-4" (click)="start('midc/sync-gis')" [disabled]="status()?.running || starting()">
+              Sync vacant plots from GIS
             </button>
           </div>
         </div>
@@ -164,11 +167,16 @@ export class MidcSync implements OnInit, OnDestroy {
   // the server stores UTC without a "Z"
   utc(s: string) { return /[zZ]|[+-]\d\d:?\d\d$/.test(s) ? s : s + 'Z'; }
 
-  loadSummary() { this.api.get<Summary>('midc/summary').subscribe(s => this.summary.set(s)); }
+  loadSummary() {
+    this.api.get<Summary>('midc/summary').subscribe({
+      next: s => this.summary.set(s),
+      error: e => this.error.set(`Could not load the area list (error ${e.status || 'network'}). ${e.error?.message ?? e.error?.title ?? ''}`)
+    });
+  }
 
-  start() {
+  start(path: string) {
     this.error.set(''); this.starting.set(true);
-    this.api.post<SyncStatus>('midc/sync', {}).subscribe({
+    this.api.post<SyncStatus>(path, {}).subscribe({
       next: s => { this.starting.set(false); this.status.set(s); this.poll(); },
       error: e => {
         this.starting.set(false);
