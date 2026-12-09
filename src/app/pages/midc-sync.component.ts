@@ -43,7 +43,7 @@ interface Summary { total: number; withGis: number; lastSyncedAt?: string | null
                  [class.alert-info]="s.running" [class.alert-success]="!s.running && !s.failed" [class.alert-danger]="s.failed">
               <div class="fw-semibold">{{ s.message }}</div>
               <div class="small">
-                {{ s.inserted | number }} new · {{ s.updated | number }} updated · {{ s.pagesRead }} page(s) read
+                {{ s.inserted | number }} new · {{ s.updated | number }} updated · {{ s.pagesRead }} district(s) done
                 @if (s.startedAt) { · started {{ utc(s.startedAt) | date:'h:mm:ss a' }} }
                 @if (s.finishedAt) { · finished {{ utc(s.finishedAt) | date:'h:mm:ss a' }} }
               </div>
