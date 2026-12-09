@@ -16,6 +16,7 @@ export const routes: Routes = [
       { path: 'agents',    canActivate: [adminOnlyGuard], loadComponent: () => import('./pages/agents.component').then(m => m.AgentsComponent) },
       { path: 'followups', canActivate: [adminOnlyGuard], loadComponent: () => import('./pages/followups.component').then(m => m.FollowUpsComponent) },
       { path: 'plots',     canActivate: [adminOnlyGuard], loadComponent: () => import('./pages/plots.component').then(m => m.PlotsComponent) },
+      { path: 'midc-sync', canActivate: [adminOnlyGuard], loadComponent: () => import('./pages/midc-sync.component').then(m => m.MidcSync) },
 
       // ---- admin + agent ----
       { path: 'customers', loadComponent: () => import('./pages/customers.component').then(m => m.CustomersComponent) },

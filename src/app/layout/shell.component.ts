@@ -122,6 +122,7 @@ export class ShellComponent {
     { to: '/followups',  text: 'Follow-ups',   icon: 'telephone-outbound', adminOnly: true  },
     { to: '/agents',     text: 'Regional Officer',       icon: 'person-badge',       adminOnly: true  },
     { to: '/plots',      text: 'MIDC & Plots', icon: 'geo-alt',            adminOnly: true  },
+    { to: '/midc-sync',      text: 'Sync MIDC', icon: 'geo-alt',            adminOnly: true  },
     { to: '/quotations', text: 'Quotations',   icon: 'file-earmark-text',  adminOnly: false }];
 
   visibleLinks = computed(() => this.links.filter(l => !l.adminOnly || this.auth.isAdmin()));
