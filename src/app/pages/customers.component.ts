@@ -126,7 +126,7 @@ export class CustomersComponent implements OnInit {
     this.api.get<Paged<any>>('customers', { ...this.q(), page })
       .subscribe(r => this.data.set(r));
   }
-
+ 
   onAgentChange(id: string) {
     this.agentId = id;
     this.load(1);   // filter changed -> back to first page
