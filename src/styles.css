@@ -1,25 +1,129 @@
-:root{--navy:#0f2a5c;--blue:#1f5fd6;--blue-soft:#e8effc;--ink:#1c2433;--grey:#667085;--line:#dfe4ec;--bg:#f3f5f8;--red:#c62828;--green:#1b7f4b;--amber:#b7791f}
-*{box-sizing:border-box}
-body{margin:0;font:14px/1.45 "Segoe UI",system-ui,sans-serif;color:var(--ink);background:var(--bg)}
-h1{font-size:22px;margin:0 0 16px}h2{font-size:16px;margin:0 0 10px}
-.card{background:#fff;border:1px solid var(--line);border-radius:8px;padding:16px;margin-bottom:16px}
-.grid{display:grid;gap:12px}.kpis{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
-.kpi{background:#fff;border:1px solid var(--line);border-left:4px solid var(--blue);border-radius:6px;padding:12px}
-.kpi b{display:block;font-size:24px}.kpi span{color:var(--grey);font-size:12px}.kpi.bad{border-left-color:var(--red)}.kpi.bad b{color:var(--red)}
-table{width:100%;border-collapse:collapse}th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
-th{background:#f7f9fc;font-weight:600;color:var(--grey)}tr:hover td{background:#fafcff}
-.scroll{overflow-x:auto}
-input,select,textarea{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:#fff;width:100%}
-input:focus,select:focus,textarea:focus,button:focus-visible,a:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
-label{display:block;font-size:12px;color:var(--grey);margin-bottom:3px}
-.form{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}.full{grid-column:1/-1}
-.btn{background:var(--blue);color:#fff;border:0;border-radius:6px;padding:8px 14px;cursor:pointer;font:inherit;text-decoration:none;display:inline-block}
-.btn.ghost{background:#fff;color:var(--blue);border:1px solid var(--blue)}.btn:disabled{opacity:.5}
-.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:12px}.row>*{flex:1;min-width:140px}.row .btn{flex:0}
-.tag{background:var(--blue-soft);color:var(--blue);padding:2px 8px;border-radius:10px;font-size:12px}
-.tag.red{background:#fdeaea;color:var(--red)}.tag.green{background:#e6f6ee;color:var(--green)}.tag.amber{background:#fff4de;color:var(--amber)}
-.err{color:var(--red);margin:8px 0}.muted{color:var(--grey)}
-.bar{height:10px;background:var(--blue);border-radius:3px}.barwrap{background:var(--blue-soft);border-radius:3px}
-.tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}.tabs button{border:1px solid var(--line);background:#fff;border-radius:16px;padding:5px 12px;cursor:pointer}
-.tabs button.on{background:var(--blue);color:#fff;border-color:var(--blue)}
-@media (prefers-reduced-motion:no-preference){.btn{transition:background .15s}}
+/* ============ Brand tokens (yellow theme) ============ */
+:root {
+  --gold: #f2b01e;          /* main yellow */
+  --gold-hover: #dd9c0c;
+  --gold-active: #c78b05;
+  --gold-text: #8a5a00;     /* darker gold for links/text on light backgrounds */
+  --gold-soft: #fdf3d6;     /* light yellow tint */
+  --dark: #2b2412;          /* sidebar / dark surfaces */
+  --ink: #2a2415;
+  --grey: #7a6f55;
+  --line: #eadfc2;
+  --bg: #fdf9ef;            /* warm cream page background */
+  --red: #c62828;
+  --green: #1b7f4b;
+  --amber: #e8890c;
+
+  /* Point Bootstrap's theme at the brand */
+  --bs-body-font-family: "Segoe UI", system-ui, sans-serif;
+  --bs-body-font-size: 14px;
+  --bs-body-line-height: 1.45;
+  --bs-body-color: var(--ink);
+  --bs-body-bg: var(--bg);
+  --bs-border-color: var(--line);
+  --bs-secondary-color: var(--grey);
+
+  --bs-primary: #f2b01e;
+  --bs-primary-rgb: 242, 176, 30;
+  --bs-success: #1b7f4b;
+  --bs-success-rgb: 27, 127, 75;
+  --bs-danger: #c62828;
+  --bs-danger-rgb: 198, 40, 40;
+  --bs-warning: #e8890c;
+  --bs-warning-rgb: 232, 137, 12;
+  --bs-link-color: #8a5a00;
+  --bs-link-color-rgb: 138, 90, 0;
+  --bs-link-hover-color: #6b4600;
+}
+
+/* ============ Buttons ============ */
+.btn-primary {
+  --bs-btn-color: #2a2415;
+  --bs-btn-bg: var(--gold);
+  --bs-btn-border-color: var(--gold);
+  --bs-btn-hover-color: #2a2415;
+  --bs-btn-hover-bg: var(--gold-hover);
+  --bs-btn-hover-border-color: var(--gold-hover);
+  --bs-btn-active-color: #2a2415;
+  --bs-btn-active-bg: var(--gold-active);
+  --bs-btn-active-border-color: var(--gold-active);
+  --bs-btn-disabled-color: #2a2415;
+  --bs-btn-disabled-bg: var(--gold);
+  --bs-btn-disabled-border-color: var(--gold);
+  --bs-btn-focus-shadow-rgb: 242, 176, 30;
+  font-weight: 500;
+}
+.btn-outline-primary {
+  --bs-btn-color: var(--gold-text);
+  --bs-btn-border-color: var(--gold);
+  --bs-btn-hover-color: #2a2415;
+  --bs-btn-hover-bg: var(--gold);
+  --bs-btn-hover-border-color: var(--gold);
+  --bs-btn-active-color: #2a2415;
+  --bs-btn-active-bg: var(--gold-hover);
+  --bs-btn-active-border-color: var(--gold-hover);
+  --bs-btn-focus-shadow-rgb: 242, 176, 30;
+}
+.btn-outline-secondary {
+  --bs-btn-color: #5c5238;
+  --bs-btn-border-color: #d9cca8;
+  --bs-btn-hover-bg: var(--gold-soft);
+  --bs-btn-hover-color: #2a2415;
+  --bs-btn-hover-border-color: var(--gold);
+  --bs-btn-active-bg: var(--gold-soft);
+  --bs-btn-active-color: #2a2415;
+}
+
+/* Yellow badges/pills need dark text */
+.text-bg-primary { background-color: var(--gold) !important; color: #2a2415 !important; }
+.text-bg-warning { background-color: #ffd98a !important; color: #5a3b00 !important; }
+.bg-primary { background-color: var(--gold) !important; }
+.text-primary { color: var(--gold-text) !important; }
+.progress { --bs-progress-bar-bg: var(--gold); --bs-progress-bg: #f6ecd0; }
+
+/* ============ Cards and tables ============ */
+.card {
+  --bs-card-bg: #fff;
+  --bs-card-border-color: var(--line);
+  --bs-card-border-radius: 10px;
+  border: 1px solid var(--line);
+}
+.card-header {
+  background-color: var(--gold-soft) !important;
+  border-bottom: 1px solid var(--line);
+}
+.table { --bs-table-bg: transparent; --bs-table-hover-bg: #fff8e3; }
+.table > thead th { background: #fbf4df; color: var(--grey); font-weight: 600; white-space: nowrap; }
+.table td { white-space: nowrap; }
+
+/* ============ Form controls ============ */
+.form-control,
+.form-select {
+  background-color: #fff;
+  font-size: 14px;
+  padding: .5rem .75rem;
+  border-color: #e2d6b5;
+}
+.form-control:focus,
+.form-select:focus {
+  background-color: #fff;
+  border-color: var(--gold);
+  box-shadow: 0 0 0 .2rem rgba(242, 176, 30, .28);
+}
+.form-check-input:checked { background-color: var(--gold); border-color: var(--gold); }
+.form-check-input:focus { border-color: var(--gold); box-shadow: 0 0 0 .2rem rgba(242, 176, 30, .28); }
+.form-control::placeholder { color: #a89c7c; }
+
+.form-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: #4a4026;
+  margin-bottom: 4px;
+}
+
+/* Keyboard focus */
+a:focus-visible, button:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .btn { transition: background-color .15s, border-color .15s, color .15s; }
+}

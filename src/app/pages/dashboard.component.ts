@@ -5,33 +5,101 @@ import { Api } from '../core/api.service';
 @Component({
   selector: 'app-dashboard', standalone: true, imports: [CurrencyPipe],
   template: `
-  <h1>Business overview</h1>
-  @if (d(); as d) {
-    <div class="grid kpis">
-      @for (k of kpis(d); track k.l) { <div class="kpi" [class.bad]="k.bad"><b>{{ k.v }}</b><span>{{ k.l }}</span></div> }
-    </div>
-    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr));margin-top:16px">
-      <div class="card"><h2>Agent performance (enquiries)</h2>
-        @for (a of d.agents; track a.agentId) {
-          <div style="margin-bottom:8px"><div style="display:flex;justify-content:space-between"><span>{{ a.name }}</span>
-            <span class="muted">{{ a.totalEnquiries }} enq · {{ a.completedDeals }} deals · {{ a.revenue | currency:'INR':'symbol':'1.0-0' }}</span></div>
-            <div class="barwrap"><div class="bar" [style.width.%]="pct(a.totalEnquiries, maxAgent(d))"></div></div></div>
-        } @empty { <p class="muted">No agents yet. Add agents to see performance.</p> }
+  <div class="container-fluid py-3">
+    <h1 class="h3 mb-4">Business overview</h1>
+
+    @if (d(); as d) {
+      <!-- KPI cards -->
+      <div class="row row-cols-2 row-cols-md-3 row-cols-xl-5 g-3 mb-4">
+        @for (k of kpis(d); track k.l) {
+          <div class="col">
+            <div class="card h-100 shadow-sm kpi" [class.kpi-bad]="k.bad">
+              <div class="card-body py-3">
+                <div class="fs-4 fw-bold" [class.text-danger]="k.bad">{{ k.v }}</div>
+                <div class="text-muted small">{{ k.l }}</div>
+              </div>
+            </div>
+          </div>
+        }
       </div>
-      <div class="card"><h2>Enquiries – last 6 months</h2>
-        <div style="display:flex;align-items:end;gap:10px;height:150px">
-          @for (t of d.enquiryTrend; track t.label) {
-            <div style="flex:1;text-align:center"><div class="bar" style="width:100%" [style.height.px]="pct(t.value, maxTrend(d)) * 1.2"></div>
-              <small>{{ t.label }}<br><b>{{ t.value }}</b></small></div>
-          } @empty { <p class="muted">No data yet.</p> }
-        </div></div>
-      <div class="card"><h2>MIDC-wise demand</h2>
-        @for (m of d.midcDemand; track m.label) {
-          <div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding:5px 0"><span>{{ m.label }}</span><b>{{ m.value }}</b></div>
-        } @empty { <p class="muted">Add customer requirements with a preferred MIDC.</p> }
+
+      <div class="row g-3">
+        <!-- Agent performance -->
+        <div class="col-12 col-xl-4">
+          <div class="card h-100 shadow-sm">
+            <div class="card-header bg-white fw-semibold">Agent performance (enquiries)</div>
+            <div class="card-body">
+              @for (a of d.agents; track a.agentId) {
+                <div class="mb-3">
+                  <div class="d-flex justify-content-between flex-wrap">
+                    <span class="fw-medium">{{ a.name }}</span>
+                    <span class="text-muted small">
+                      {{ a.totalEnquiries }} enq · {{ a.completedDeals }} deals ·
+                      {{ a.revenue | currency:'INR':'symbol':'1.0-0' }}
+                    </span>
+                  </div>
+                  <div class="progress mt-1" style="height: 8px">
+                    <div class="progress-bar" role="progressbar"
+                         [style.width.%]="pct(a.totalEnquiries, maxAgent(d))"></div>
+                  </div>
+                </div>
+              } @empty {
+                <p class="text-muted mb-0">No agents yet. Add agents to see performance.</p>
+              }
+            </div>
+          </div>
+        </div>
+
+        <!-- Enquiry trend -->
+        <div class="col-12 col-md-6 col-xl-4">
+          <div class="card h-100 shadow-sm">
+            <div class="card-header bg-white fw-semibold">Enquiries – last 6 months</div>
+            <div class="card-body">
+              @if (d.enquiryTrend?.length) {
+                <div class="d-flex align-items-end gap-2" style="height: 180px">
+                  @for (t of d.enquiryTrend; track t.label) {
+                    <div class="flex-fill text-center">
+                      <div class="bg-primary rounded-top w-100"
+                           [style.height.px]="pct(t.value, maxTrend(d)) * 1.2"></div>
+                      <div class="small text-muted mt-1">{{ t.label }}</div>
+                      <div class="fw-bold small">{{ t.value }}</div>
+                    </div>
+                  }
+                </div>
+              } @else {
+                <p class="text-muted mb-0">No data yet.</p>
+              }
+            </div>
+          </div>
+        </div>
+
+        <!-- MIDC-wise demand -->
+        <div class="col-12 col-md-6 col-xl-4">
+          <div class="card h-100 shadow-sm">
+            <div class="card-header bg-white fw-semibold">MIDC-wise demand</div>
+            <ul class="list-group list-group-flush">
+              @for (m of d.midcDemand; track m.label) {
+                <li class="list-group-item d-flex justify-content-between align-items-center">
+                  <span>{{ m.label }}</span>
+                  <span class="badge text-bg-primary rounded-pill">{{ m.value }}</span>
+                </li>
+              } @empty {
+                <li class="list-group-item text-muted">Add customer requirements with a preferred MIDC.</li>
+              }
+            </ul>
+          </div>
+        </div>
       </div>
-    </div>
-  } @else { <p class="muted">Loading…</p> }`
+    } @else {
+      <div class="d-flex align-items-center text-muted">
+        <div class="spinner-border spinner-border-sm me-2" role="status"></div> Loading…
+      </div>
+    }
+  </div>`,
+  styles: [`
+    .kpi { border-left: 4px solid #0d6efd; }
+    .kpi-bad { border-left-color: #dc3545; }
+  `]
 })
 export class DashboardComponent implements OnInit {
   private api = inject(Api); d = signal<any>(null);

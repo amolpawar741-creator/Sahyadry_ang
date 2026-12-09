@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Api } from '../core/api.service';
@@ -7,156 +7,190 @@ import { PLOT_STATUSES, label } from '../core/models';
 @Component({
   selector: 'app-plots', standalone: true, imports: [FormsModule, ReactiveFormsModule, DecimalPipe],
   template: `
-  <h1>MIDC locations & plots</h1>
-  <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))">
+  <div class="container-fluid py-3">
+    <h1 class="h3 fw-bold mb-4">MIDC plots</h1>
+    <form class="card shadow-sm mb-4" [formGroup]="plot" (ngSubmit)="addPlot()">
+          <div class="card-header py-3 fw-semibold">Add plot</div>
+          <div class="card-body p-4">
+            <div class="row g-3">
+              <div class="col-12 col-md-4">
+                <label class="form-label" for="pd">District <span class="text-danger">*</span></label>
+                <select id="pd" class="form-select" formControlName="district" (change)="onDistrict()">
+                  <option value="">Select district</option>
+                  @for (x of districts(); track $index) { <option [value]="x">{{ x }}</option> }
+                </select>
+              </div>
+              <div class="col-12 col-md-4">
+                <label class="form-label" for="pm">Industrial area <span class="text-danger">*</span></label>
+                <select id="pm" class="form-select" formControlName="area" (change)="onArea()">
+                  <option value="">Select industrial area</option>
+                  @for (x of areas(); track $index) { <option [value]="x">{{ x }}</option> }
+                </select>
+              </div>
+              <div class="col-12 col-md-4">
+                <label class="form-label" for="pn">Plot number <span class="text-danger">*</span></label>
+                <select id="pn" class="form-select" formControlName="plotNumber" (change)="onPlot()">
+                  <option value="">Select plot</option>
+                  @for (x of midcPlots(); track $index) { <option [value]="x.plotNumber">{{ x.plotNumber }}</option> }
+                </select>
+              </div>
+              <div class="col-12">
+                @if (gisLink()) {
+                  <a class="btn btn-outline-primary" [href]="gisLink()" target="_blank" rel="noopener noreferrer">Show location on GIS</a>
+                } @else {
+                  <button type="button" class="btn btn-outline-secondary" disabled>Show location on GIS</button>
+                  @if (plot.controls.plotNumber.value) { <div class="form-text">This plot has no GIS link.</div> }
+                }
+              </div>
+              <div class="col-6 col-md-4">
+                <label class="form-label" for="pa">Area (sq m)</label>
+                <input id="pa" type="number" class="form-control" formControlName="areaSqm">
+              </div>
+              <div class="col-6 col-md-4">
+                <label class="form-label" for="pr">Rate / sq m (₹)</label>
+                <input id="pr" type="number" class="form-control" formControlName="ratePerSqm">
+              </div>
+              <div class="col-12 col-md-4">
+                <label class="form-label" for="pc">Category</label>
+                <select id="pc" class="form-select" formControlName="category"><option>Industrial</option><option>Commercial</option></select>
+              </div>
+              <div class="col-12 col-md-6">
+                <label class="form-label" for="ps">Status</label>
+                <select id="ps" class="form-select" formControlName="status">
+                  @for (s of statuses; track s) { <option [value]="s">{{ label(s) }}</option> }
+                </select>
+              </div>
+              <div class="col-12 col-md-6 d-flex align-items-end">
+                <div class="form-check mb-2">
+                  <input id="pv" type="checkbox" class="form-check-input" formControlName="isOfficiallyVerified">
+                  <label class="form-check-label" for="pv">Verified against official MIDC availability</label>
+                </div>
+              </div>
+            </div>
+            @if (error()) { <div class="alert alert-danger py-2 mt-3 mb-0" role="alert">{{ error() }}</div> }
+            <button class="btn btn-primary px-4 mt-4" [disabled]="plot.invalid">Save plot</button>
+          </div>
+        </form>
 
-    <!-- ADD MIDC LOCATION (now has latitude & longitude) -->
-    <form class="card" [formGroup]="loc" (ngSubmit)="addLoc()"><h2>Add MIDC location</h2><div class="form">
-      <div><label>District</label><input formControlName="district"></div>
-      <div><label>Industrial Area</label><input formControlName="name"></div>
-      <div><label>Plot</label><input formControlName="phase"></div>
-      <div><label>Latitude</label><input type="number" step="any" placeholder="e.g. 18.5204" formControlName="latitude"></div>
-      <div><label>Longitude</label><input type="number" step="any" placeholder="e.g. 73.8567" formControlName="longitude"></div>
-    </div>
-      @if (loc.controls.latitude.invalid && loc.controls.latitude.touched || loc.controls.longitude.invalid && loc.controls.longitude.touched) {
-        <div class="err" role="alert">Latitude must be between 6 and 38, and longitude between 68 and 98 (India).</div>
-      }
-      <button class="btn" style="margin-top:10px" [disabled]="loc.invalid">Save location</button></form>
-
-    <!-- ADD PLOT (no latitude / longitude here) -->
-    <form class="card" [formGroup]="plot" (ngSubmit)="addPlot()"><h2>Add plot</h2><div class="form">
-      <div><label>MIDC</label>
-        <select formControlName="locationId">
-          <option [ngValue]="0" disabled>Select MIDC</option>
-          @for (l of locs(); track l.id) { <option [ngValue]="l.id">{{ l.name }}</option> }
-        </select></div>
-      <div><label>Plot number</label><input formControlName="plotNumber">
-        <!-- Button appears below plot number once a MIDC is selected -->
-        @if (selectedLoc(); as sl) {
-          @if (locGisUrl(sl); as url) {
-            <button type="button" class="btn ghost" style="margin-top:6px" (click)="openGis(url)">Show Plot on GIS</button>
-          } @else {
-            <div class="muted" style="margin-top:6px">No latitude/longitude saved for this MIDC.</div>
-          }
-        }
+    <div class="card shadow-sm">
+      <div class="card-header py-3 fw-semibold">Plot search</div>
+      <div class="card-body p-4">
+        <div class="row g-3 align-items-end mb-3">
+          <div class="col-6 col-md-4 col-xl-2">
+            <label class="form-label" for="qm">MIDC</label>
+            <select id="qm" class="form-select" [(ngModel)]="q.locationId">
+              <option value="">All</option>
+              @for (l of locs(); track l.id) { <option [value]="l.id">{{ l.name }}{{ l.phase ? ' - ' + l.phase : '' }}</option> }
+            </select>
+          </div>
+          <div class="col-6 col-md-4 col-xl-2">
+            <label class="form-label" for="qs">Status</label>
+            <select id="qs" class="form-select" [(ngModel)]="q.status">
+              <option value="">All</option>
+              @for (s of statuses; track s) { <option [value]="s">{{ label(s) }}</option> }
+            </select>
+          </div>
+          <div class="col-6 col-md-4 col-xl-2">
+            <label class="form-label" for="qc">Category</label>
+            <select id="qc" class="form-select" [(ngModel)]="q.category">
+              <option value="">All</option><option>Industrial</option><option>Commercial</option>
+            </select>
+          </div>
+          <div class="col-6 col-md-4 col-xl-2">
+            <label class="form-label" for="qmin">Min area</label>
+            <input id="qmin" type="number" class="form-control" [(ngModel)]="q.minArea" placeholder="0">
+          </div>
+          <div class="col-6 col-md-4 col-xl-2">
+            <label class="form-label" for="qmax">Max area</label>
+            <input id="qmax" type="number" class="form-control" [(ngModel)]="q.maxArea" placeholder="Any">
+          </div>
+          <div class="col-6 col-md-4 col-xl-2"><button class="btn btn-primary w-100" (click)="search()">Search</button></div>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead><tr><th>MIDC</th><th>Plot</th><th>Category</th><th class="text-end">Area</th><th class="text-end">Rate</th><th class="text-end">Value</th><th>Status</th><th>Source</th></tr></thead>
+            <tbody>
+              @for (p of plots(); track p.id) {
+                <tr>
+                  <td>{{ p.location }}</td><td class="fw-medium">{{ p.plotNumber }}</td><td>{{ p.category }}</td>
+                  <td class="text-end">{{ p.areaSqm | number }}</td>
+                  <td class="text-end">₹{{ p.ratePerSqm | number }}</td>
+                  <td class="text-end fw-semibold">₹{{ p.totalValue | number:'1.0-0' }}</td>
+                  <td><span class="badge rounded-pill text-bg-primary">{{ label(p.status) }}</span></td>
+                  <td><span class="badge rounded-pill" [class.text-bg-success]="p.isOfficiallyVerified" [class.text-bg-warning]="!p.isOfficiallyVerified">{{ p.isOfficiallyVerified ? 'MIDC verified' : 'Internal record' }}</span></td>
+                </tr>
+              } @empty { <tr><td colspan="8" class="text-center text-muted py-4">No plots found.</td></tr> }
+            </tbody>
+          </table>
+        </div>
       </div>
-      <div><label>Area (sq m)</label><input type="number" formControlName="areaSqm"></div>
-      <div><label>Rate / sq m (₹)</label><input type="number" formControlName="ratePerSqm"></div>
-      <div><label>Category</label><select formControlName="category"><option>Industrial</option><option>Commercial</option></select></div>
-      <div><label>Status</label><select formControlName="status">@for (s of statuses; track s) { <option [value]="s">{{ label(s) }}</option> }</select></div>
-      <div class="full"><label><input type="checkbox" formControlName="isOfficiallyVerified" style="width:auto"> Verified against official MIDC availability</label></div></div>
-      @if (error()) { <div class="err" role="alert">{{ error() }}</div> }
-      <button class="btn" style="margin-top:10px" [disabled]="plot.invalid">Save plot</button></form>
-  </div>
-
-  <div class="card"><h2>Plot search</h2><div class="row">
-    <div><label>MIDC</label><select [(ngModel)]="q.locationId"><option value="">All</option>@for (l of locs(); track l.id) { <option [value]="l.id">{{ l.name }}</option> }</select></div>
-    <div><label>Status</label><select [(ngModel)]="q.status"><option value="">All</option>@for (s of statuses; track s) { <option [value]="s">{{ label(s) }}</option> }</select></div>
-    <div><label>Category</label><select [(ngModel)]="q.category"><option value="">All</option><option>Industrial</option><option>Commercial</option></select></div>
-    <div><label>Min area</label><input type="number" [(ngModel)]="q.minArea"></div><div><label>Max area</label><input type="number" [(ngModel)]="q.maxArea"></div>
-    <button class="btn" (click)="search()">Search</button></div>
-    <div class="scroll"><table><thead><tr><th>MIDC</th><th>Plot</th><th>Category</th><th>Area</th><th>Rate</th><th>Value</th><th>Status</th><th>Source</th>
-    <!-- <th>GIS</th> -->
-  </tr></thead><tbody>
-    @for (p of plots(); track p.id) {
-      <tr><td>{{ p.location }}</td><td>{{ p.plotNumber }}</td><td>{{ p.category }}</td><td>{{ p.areaSqm | number }}</td><td>₹{{ p.ratePerSqm | number }}</td>
-        <td>₹{{ p.totalValue | number:'1.0-0' }}</td><td><span class="tag">{{ label(p.status) }}</span></td>
-        <td><span class="tag" [class.green]="p.isOfficiallyVerified" [class.amber]="!p.isOfficiallyVerified">{{ p.isOfficiallyVerified ? 'MIDC verified' : 'Internal record' }}</span></td>
-        <!-- <td>
-          @if (gisUrl(p); as url) {
-            <a class="btn ghost" [href]="url" target="_blank" rel="noopener noreferrer">Show Plot on GIS</a>
-          } @else {
-            <span class="muted" title="Add latitude and longitude to the MIDC location">—</span>
-          }
-        </td> -->
-      </tr>
-    } @empty { <tr><td colspan="9" class="muted">No plots found.</td></tr> }</tbody></table></div></div>`
+    </div>
+  </div>`,
+  styles: [`.form-control::placeholder { color: #9aa4b5; } th { white-space: nowrap; }`]
 })
 export class PlotsComponent implements OnInit {
-  private readonly GIS_BASE = 'https://gis.midcindia.org/MIDCGISPortal/';
-  private readonly GIS_ZOOM = 18;   // higher = closer; 15 shows the area, 18 shows the plot
   private api = inject(Api); private fb = inject(FormBuilder);
   statuses = PLOT_STATUSES; label = label;
   locs = signal<any[]>([]); plots = signal<any[]>([]); error = signal('');
+  districts = signal<string[]>([]); areas = signal<string[]>([]); midcPlots = signal<any[]>([]);
+  gisLink = signal('');
   q: any = { locationId: '', status: '', category: '', minArea: '', maxArea: '' };
 
-  // Currently selected MIDC in the "Add plot" form
-  selectedLocId = signal<number>(0);
-  selectedLoc = computed(() => this.locs().find(l => l.id === this.selectedLocId()) ?? null);
-
-  loc = this.fb.nonNullable.group({
-    district: ['', Validators.required],
-    name: ['', Validators.required],
-    phase: [''],
-    // latitude: ['', [Validators.required, Validators.min(6), Validators.max(38)]],
-    // longitude: ['', [Validators.required, Validators.min(68), Validators.max(98)]]
-    latitude: [''],
-    longitude: ['']
-  });
-
   plot = this.fb.nonNullable.group({
-    locationId: [0, Validators.min(1)], plotNumber: ['', Validators.required], areaSqm: [0, Validators.min(1)],
-    ratePerSqm: [0, Validators.min(1)], category: ['Industrial'], status: ['VerificationPending'], isOfficiallyVerified: [false]
+    district: ['', Validators.required], area: ['', Validators.required], plotNumber: ['', Validators.required],
+    areaSqm: [0, Validators.min(1)], ratePerSqm: [0, Validators.min(1)], category: ['Industrial'],
+    status: ['VerificationPending'], isOfficiallyVerified: [false]
   });
 
   ngOnInit() {
-    this.loadLocs();
-    this.search();
-    // On MIDC dropdown change -> remember which location is selected
-    this.plot.controls.locationId.valueChanges.subscribe(id => this.selectedLocId.set(+id || 0));
+    this.api.get<string[]>('plot-options/districts').subscribe(d => this.districts.set(d));
+    this.loadLocs(); this.search();
   }
 
   loadLocs() { this.api.get<any[]>('locations').subscribe(l => this.locs.set(l)); }
   search() { this.api.get<any[]>('plots', this.q).subscribe(p => this.plots.set(p)); }
 
-  addLoc() {
-    debugger;
-    const v = this.loc.getRawValue();
-    const body = { ...v, latitude: Number(v.latitude), longitude: Number(v.longitude) };
-    this.api.post('locations', body).subscribe(() => { this.loc.reset(); this.loadLocs(); });
-  }
-
-  addPlot() {
-    this.api.post('plots', this.plot.getRawValue()).subscribe({
-      next: () => { this.error.set(''); this.search(); },
-      error: e => this.error.set(e.error?.message ?? 'Could not save plot.')
+  onDistrict() {
+    this.plot.patchValue({ area: '', plotNumber: '' });
+    this.areas.set([]); this.midcPlots.set([]); this.gisLink.set('');
+    const district = this.plot.controls.district.value;
+    if (!district) return;
+    this.api.get<string[]>('plot-options/areas', { district }).subscribe(a => {
+      if (this.plot.controls.district.value === district) this.areas.set(a);
     });
   }
 
-  // Builds the GIS URL from a location's coordinates. ArcGIS expects longitude first.
-  locGisUrl(l: any): string | null {
-    debugger;
-    const lat = l?.latitude;
-    const lng = l?.longitude;
-    if (lat != null && lng != null && lat !== '' && lng !== '' && isFinite(+lat) && isFinite(+lng)) {
-      return `${this.GIS_BASE}?center=${+lng},${+lat}&level=${this.GIS_ZOOM}`;
-    }
-    return null;
+  onArea() {
+    this.plot.patchValue({ plotNumber: '' });
+    this.midcPlots.set([]); this.gisLink.set('');
+    const area = this.plot.controls.area.value;
+    if (!area) return;
+    this.api.get<any[]>('plot-options/plots', { area }).subscribe(p => {
+      if (this.plot.controls.area.value === area) this.midcPlots.set(p);
+    });
   }
 
-  // Button click in "Add plot" form: open GIS map for selected MIDC
-  openGis(url: string) {
-    window.open(url, '_blank', 'noopener,noreferrer');
+  onPlot() {
+    const p = this.midcPlots().find(x => x.plotNumber === this.plot.controls.plotNumber.value);
+    this.gisLink.set(p?.gisUrl || '');
   }
 
-  // Plot table GIS link: use the plot's own location coordinates (from the MIDC location)
-  gisUrl(p: any): string | null {
-    // 1) coordinates returned directly with the plot (if API sends them)
-    const direct = this.locGisUrl(p);
-    if (direct) return direct;
-
-    // 2) coordinates from the plot's MIDC location
-    const l = this.locs().find(x => x.id === p?.locationId || x.name === p?.location);
-    const fromLoc = this.locGisUrl(l);
-    if (fromLoc) return fromLoc;
-debugger;
-    // 3) fallback: IA code + property ID link
-    if (p?.iaCode && p?.propertyId) {
-      return `${this.GIS_BASE}?IACode=${encodeURIComponent(p.iaCode)}&PropertyId=${encodeURIComponent(p.propertyId)}`;
-    }
-    return null;
+  // Find or create the MIDC location first, then save the plot against its id
+  addPlot() {
+    const { district, area, ...plot } = this.plot.getRawValue();
+    const location = { district: district === 'District not set' ? '' : district, name: area, industrialArea: area, phase: plot.plotNumber };
+    const fail = (e: any) => this.error.set(e.error?.message ?? 'Could not save plot.');
+    this.error.set('');
+    this.api.post('locations', location).subscribe({
+      next: (l: any) => this.api.post('plots', { ...plot, locationId: l.id }).subscribe({
+        next: () => {
+          this.plot.reset(); // back to the starting values
+          this.areas.set([]); this.midcPlots.set([]); this.gisLink.set('');
+          this.loadLocs(); this.search();
+        },
+        error: fail
+      }),
+      error: fail
+    });
   }
-
-
-
 }
